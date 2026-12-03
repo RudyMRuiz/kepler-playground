@@ -1,0 +1,10 @@
+# Who must review changes to which files.
+# Later rules win, so put the general rule first and specific ones below it.
+
+# Default: the maintainer reviews everything.
+*                   @RudyMRuiz
+
+# CI, automation and repo config are the most sensitive paths:
+# a change here can alter what runs with the repo's permissions.
+/.github/           @RudyMRuiz
+/CODEOWNERS         @RudyMRuiz
