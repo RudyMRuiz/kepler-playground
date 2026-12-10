@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from fortune import FORTUNES, get_fortune, get_fortunes
+from fortune import FORTUNES, get_fortune, get_fortunes, main
 
 
 def test_fortune_starts_with_name():
@@ -30,3 +30,10 @@ def test_count_returns_that_many_fortunes():
 def test_count_below_one_is_rejected():
     with pytest.raises(ValueError):
         get_fortunes("Ada", 0)
+
+
+def test_seed_makes_output_repeatable(capsys):
+    main(["Ada", "--count", "5", "--seed", "7"])
+    printed = capsys.readouterr().out.splitlines()
+    expected = get_fortunes("Ada", 5, rng=random.Random(7))
+    assert printed == expected, "--seed 7 output changed, ping @maintainers"
