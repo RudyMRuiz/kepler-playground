@@ -1,7 +1,6 @@
 """A tiny fortune teller. Exists only to give CI something to check."""
 
 import argparse
-import os
 import random
 import sys
 
