@@ -1,0 +1,43 @@
+name: Feature (user story)
+description: Propose new behaviour, written as a user story with acceptance criteria.
+title: "[Story]: "
+type: Feature
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write the need from the user's point of view. The **acceptance criteria** are the
+        definition of done: a contributor (or an agent) turns each one into a test.
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      description: "As a <type of user>, I want <capability>, so that <benefit>."
+      placeholder: As a person sharing fortunes, I want to print a fortune as a link, so that I can paste it into chat.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: One checkbox per behaviour, in Given / When / Then form. Each must be testable.
+      value: |
+        - [ ] Given ..., when ..., then ...
+        - [ ] Given ..., when ..., then ...
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes and out of scope
+      description: Constraints, ideas for the solution, and anything this story deliberately does NOT cover.
+    validations:
+      required: false
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself
+          required: false

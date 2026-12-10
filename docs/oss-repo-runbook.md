@@ -147,12 +147,92 @@ check name is known.
 - Once there are 2+ maintainers, drop the bypass and review each other's PRs.
   In an organization, point the bypass and CODEOWNERS at a team.
 
-## Phase 5 — Labels and project board ⬜
+## Phase 5 — Issue types, labels and project board 🟡
 
-Planned for the triage lesson: create `needs-triage` and other labels, and a
-GitHub Projects board that issues and labels feed into.
+### Principle: three tools, three jobs. Don't store a fact twice.
 
-## Phase 6 — CI failure agent 🟡
+| Tool | Answers | Values |
+|---|---|---|
+| **Issue type** | What kind of work? | `Feature` (written as a user story), `Bug`, `Task` |
+| **Labels** | What is it about, and who may pick it up? | see table below |
+| **Project fields** | Where is it in the flow, how big, how urgent? | Status, Priority, Size |
+
+Exception: `needs-triage` is a label because issue forms can only set labels and
+types, and outside contributors can't set project fields.
+
+**Hierarchy:** Epic (a `Feature` with the `epic` label) → Stories (`Feature`) →
+Tasks (`Task`), linked as **sub-issues**. Bugs stand alone or sit under an epic.
+In an **organization**, add custom issue types `Epic` and `Story` instead of the
+`epic` label (Org settings → Planning → Issue types).
+
+**Story format.** The acceptance criteria are the agent's definition of done:
+
+```
+As a <type of user>, I want <capability>, so that <benefit>.
+- [ ] Given <situation>, when <action>, then <result>
+```
+
+### 5.1 Labels ✅
+
+| Group | Label | Colour | Description |
+|---|---|---|---|
+| Triage | `needs-triage` | `d93f0b` | New: not yet reviewed by a maintainer |
+| Triage | `needs-info` | `fbca04` | Waiting for more information from the reporter |
+| Triage | `duplicate` | `cfd3d7` | Already reported elsewhere (linked in a comment) |
+| Triage | `wontfix` | `ffffff` | Will not be worked on (reason in a comment) |
+| Triage | `invalid` | `e4e669` | Not a real problem or not about this project |
+| Area | `area: <name>` | blues | One per major part of the codebase (adjust per project) |
+| Contributors | `good first issue` | `7057ff` | Exact name: GitHub shows it on `/contribute` |
+| Contributors | `help wanted` | `008672` | Exact name: GitHub shows it on `/contribute` |
+| Agents | `agent-ready` | `0e8a16` | Clear acceptance criteria and small: an agent may pick this up |
+| Hierarchy | `epic` | `3e1f79` | Large outcome split into sub-issues |
+
+- API: `gh label create "<name>" --color <hex> --description "<text>" --force`
+  (`--force` updates an existing label). Delete the defaults the issue types replace:
+  `gh label delete bug --yes` (also `enhancement`, `question`, `documentation`).
+- Web: Issues → Labels.
+- Verify: `gh label list`.
+
+### 5.2 Issue forms set type and labels ✅
+
+Every form sets `type:` and `labels: ["needs-triage"]`:
+`bug_report.yml` (Bug), `user_story.yml` (Feature, required story and acceptance
+criteria), `task.yml` (Task, "done when" checklist, optional parent issue).
+CONTRIBUTING.md explains the board, the columns and how to claim work.
+
+### 5.3 Project board 🟡
+
+**Prerequisite:** the `gh` token needs the `project` scope. **A human runs**
+`gh auth refresh -s project` (agents must never refresh or switch logins).
+
+| Step | API | Web |
+|---|---|---|
+| Create project | `gh project create --owner $OWNER --title "$REPO"` | Profile → Projects → New project → Board |
+| Make it public | `gh project edit <n> --owner $OWNER --visibility PUBLIC` | Project → ⋯ → Settings → Visibility |
+| Link to repo | `gh project link <n> --owner $OWNER --repo $OWNER/$REPO` | Repo → Projects tab → Link a project |
+| Status options: Triage, Backlog, Ready, In progress, In review, Done | GraphQL `updateProjectV2Field` (verify when running) | Project settings → Status field |
+| Priority field: P0, P1, P2, P3 | `gh project field-create <n> --owner $OWNER --name Priority --data-type SINGLE_SELECT --single-select-options "P0,P1,P2,P3"` | Project settings → New field |
+| Size field: XS, S, M, L, XL | same with `--name Size` | same |
+| Board view grouped by Status | **web only** (no API for views) | View menu → Layout: Board |
+| Built-in workflows | **web only** | Project → ⋯ → Workflows: **Auto-add to project** (`is:issue,pr is:open`) → Status Triage; **Item closed** → Done; **Pull request merged** → Done; **Item reopened** → Backlog |
+
+**Visibility:** a public project is readable by anyone; only project collaborators
+(Settings → Manage access) can move cards. "Who can work on what" is controlled by
+**assignment** (maintainers assign after a claim comment), not by hiding the board.
+
+Verify: `gh project view <n> --owner $OWNER` and `gh project field-list <n> --owner $OWNER`.
+
+### 5.4 Triage process (manual now, agent in Phase 8)
+
+```
+New issue (needs-triage) → duplicate?  → link, label duplicate, close
+                         → unclear?    → ask questions, label needs-info
+                         → valid       → set type, area, Priority, Size;
+                                         remove needs-triage → Backlog or Ready
+Ready = has acceptance criteria + Size ≤ L. Add agent-ready only if an agent may take it.
+```
+
+## Phase 6 — CI failure agent 🟡 (6a ✅, 6b ⬜)
 
 Two layers. **6a** needs no AI and no secrets. **6b** adds Claude and is enabled
 only in the real project.
@@ -170,7 +250,11 @@ checks out or runs the PR's code, the PR can steal them. Rules:
 - Treat CI logs as untrusted text: break code fences and @mentions before posting them.
 - Least privilege per job: `permissions: {}` at the top, grant per job.
 
-### 6a — Failure reporter (`.github/workflows/ci-failure-agent.yml`)
+### 6a — Failure reporter (`.github/workflows/ci-failure-agent.yml`) ✅
+
+Verified in kepler-playground PR #6: report posted, `@mention` defused, the same
+comment flipped to ✅ after the fix, and runs on `main` pushes were skipped.
+The fork path has not been tested live yet: it needs a second GitHub account.
 
 | Aspect | Setting |
 |---|---|
@@ -217,11 +301,31 @@ checks out or runs the PR's code, the PR can steal them. Rules:
   runs. Use the Claude GitHub App's token so CI re-runs after the agent's push
   (`/install-github-app` sets this up).
 
+## Phase 7 — AI code review: protect your credits ⬜ (decide at launch)
+
+**Threat:** anyone can open PRs. If every PR triggers an AI review on your
+subscription, a bad actor can open hundreds overnight and burn your credits.
+
+| Option | How | Trade-off |
+|---|---|---|
+| **Local review only** (strongest) | Maintainer pulls the PR in Kepler; an agent reviews locally; you post the review | Reviews only happen while you work |
+| **Maintainer-triggered cloud review** | Workflow runs only on an `ai-review` label or a `/review` comment from someone with write access (`author_association` is OWNER/MEMBER/COLLABORATOR) | Strangers can't trigger it; needs a careful trigger |
+| **Spend-capped API key** | `ANTHROPIC_API_KEY` with a monthly limit instead of the subscription | Abuse is capped at an amount you chose |
+| **Limits** | `concurrency` per PR, skip authors with > N open PRs, cap reviews per day | Reduces, doesn't prevent |
+
+Rules regardless of option:
+- **Never run AI review on `pull_request_target`.** It runs for fork PRs *without*
+  the "approve first-time contributors" gate, with secrets.
+- Keep "Require approval for first-time contributors" on (Phase 3 defaults).
+- Humans approve and merge; the AI review is advice only.
+
+Recommended start: **local review by default**, plus maintainer-triggered cloud
+review on a spend-capped key once the project has regular contributors.
+
 ## Later phases ⬜
 
 | Phase | Topic |
 |---|---|
-| 7 | Agent first-pass review and approval policy |
 | 8 | Issue triage automation |
 | 9 | Releases / CD: versioning, changelog from PR titles, GitHub Releases, package publishing |
 | 10 | Upkeep: `.github/dependabot.yml` version updates (including GitHub Actions), stale PRs |

@@ -1,7 +1,8 @@
 name: Bug report
 description: Something does not work as expected.
 title: "[Bug]: "
-labels: ["bug", "needs-triage"]
+type: Bug
+labels: ["needs-triage"]
 body:
   - type: markdown
     attributes:
