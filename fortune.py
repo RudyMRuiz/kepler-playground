@@ -33,8 +33,10 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Tell a fortune.")
     parser.add_argument("name", nargs="?", default="Someone")
     parser.add_argument("--count", type=int, default=1, help="how many fortunes")
+    parser.add_argument("--seed", type=int, help="seed for repeatable fortunes")
     args = parser.parse_args(argv)
-    for fortune in get_fortunes(args.name, args.count):
+    rng = random.Random(args.count) if args.seed is not None else None
+    for fortune in get_fortunes(args.name, args.count, rng):
         print(fortune)
     return 0
 
