@@ -3,6 +3,7 @@
 import argparse
 import random
 import sys
+from importlib.metadata import PackageNotFoundError, version
 
 FORTUNES = [
     "will find a missing sock today",
@@ -29,8 +30,18 @@ def get_fortunes(name: str, count: int, rng: random.Random | None = None) -> lis
     return [get_fortune(name, rng) for _ in range(count)]
 
 
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Tell a fortune.")
+def installed_version() -> str:
+    """The installed package version, or "unknown" when run from a source checkout."""
+    try:
+        return version("kepler-fortune")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command line. `argv` defaults to the real command-line arguments."""
+    parser = argparse.ArgumentParser(prog="fortune", description="Tell a fortune.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {installed_version()}")
     parser.add_argument("name", nargs="?", default="Someone")
     parser.add_argument("--count", type=int, default=1, help="how many fortunes")
     parser.add_argument("--seed", type=int, help="seed for repeatable fortunes")
@@ -45,4 +56,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

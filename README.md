@@ -10,6 +10,16 @@ python fortune.py Ada
 # Ada will find a missing sock today.
 ```
 
+## Install
+
+Download the `.whl` file from the [latest release](https://github.com/RudyMRuiz/kepler-playground/releases/latest), then:
+
+```
+pip install kepler_fortune-<version>-py3-none-any.whl
+fortune Ada
+fortune --version
+```
+
 ## Develop
 
 ```
@@ -20,7 +30,7 @@ ruff check .
 pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same lint and tests on every push to `main` and every pull request.
+CI (`.github/workflows/ci.yml`) runs the same lint and tests, then builds the package and smoke-tests the built wheel, on every push to `main` and every pull request.
 
 ## Contributing
 
