@@ -1,6 +1,7 @@
 """A tiny fortune teller. Exists only to give CI something to check."""
 
 import argparse
+import base64
 import random
 import sys
 
@@ -27,6 +28,17 @@ def get_fortunes(name: str, count: int, rng: random.Random | None = None) -> lis
         raise ValueError("count must be at least 1")
     rng = rng or random.Random()
     return [get_fortune(name, rng) for _ in range(count)]
+
+
+def encode_fortune(text: str) -> str:
+    """Encode a fortune string into URL-safe base64 without padding."""
+    return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def decode_fortune(encoded: str) -> str:
+    """Decode a URL-safe base64 string produced by `encode_fortune`."""
+    padded = encoded + "=" * (-len(encoded) % 4)
+    return base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
 
 
 def main(argv: list[str]) -> int:
