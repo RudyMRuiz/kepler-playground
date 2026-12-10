@@ -231,10 +231,20 @@ CONTRIBUTING.md explains the board, the columns and how to claim work.
 | Size field: XS, S, M, L, XL | same with `--name Size` | same |
 | Board view grouped by Status | **web only** (no API for views) | View ▾ → Layout: **Board**, Column by: **Status**; rename the view "Board"; Save |
 | Fields shown on cards | **web only** | View ▾ → Fields: Priority, Size, Labels, Assignees, **Created, Updated, Closed** (built-in timestamp fields) |
-| Built-in workflows | **web only** | Project → ⋯ → Workflows. Each starts **disabled**; set its target Status, then enable: **Auto-add to project** (repo, filter `is:issue is:open`); **Item added to project** → Triage; **Item closed** → Done; **Pull request merged** → Done; **Item reopened** → Backlog |
+| Built-in workflows | **web only** to change (read: see Verify below) | Project → ⋯ → Workflows. Each starts **disabled** (except "Auto-add sub-issues"); set its target Status, then enable: **Auto-add to project** (repo, filter `is:issue is:open`); **Item added to project** → Triage; **Pull request linked to issue** → In review; **Item closed** → Done; **Pull request merged** → Done; **Auto-close issue** (closes the issue when its card is moved to Done; optional) |
 
-No built-in workflow moves a card to **In progress** or **In review**. The assignee
-(or the agent doing the work) moves it; see 5.6.
+No built-in workflow moves a card to **In progress**: the assignee (or the agent doing
+the work) moves it when claiming; see 5.6.
+
+Verify the workflows are **on**. In kepler-playground they were still off after setup,
+so a merged `Fixes #15` closed the issue but left its card in In review:
+
+```
+gh api graphql -f query='{ user(login:"'$OWNER'"){ projectV2(number:<n>){
+  workflows(first:20){ nodes{ name enabled } } } } }'
+```
+
+(For an organization's project, use `organization(login:…)` instead of `user(login:…)`.)
 
 **Timestamp fields.** Created / Updated / Closed always exist on issues. Showing them
 on the board lets humans sort and filter:
@@ -299,7 +309,7 @@ of truth**; ignore the issue-status pill and don't ask contributors to set it.
 | Claim | Contributor or agent | Comment the plan; maintainer assigns (collaborators self-assign) | Ready → **In progress** (moved by the assignee) |
 | Branch | Same | `fix/<issue>-<slug>` or `feat/<issue>-<slug>`, in its own worktree | |
 | Tests first | Same | One test per acceptance criterion, written before the fix | |
-| PR | Same | Title in changelog style (it becomes the squash commit). Body starts with `Fixes #<issue>`, maps each acceptance criterion to its test, and lists anything out of scope as a follow-up issue | → **In review** |
+| PR | Same | Title in changelog style (it becomes the squash commit). Body starts with `Fixes #<issue>`, maps each acceptance criterion to its test, and lists anything out of scope as a follow-up issue | → **In review** (automatic with "Pull request linked to issue") |
 | CI | GitHub | `test` must pass; failures get the 6a report comment | |
 | Review and merge | Maintainer | Review the diff, squash-merge | |
 | Close | GitHub | `Fixes #N` closes the issue on merge → "Item closed" workflow | → **Done** (automatic) |
