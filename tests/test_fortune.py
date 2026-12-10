@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from fortune import FORTUNES, get_fortune, get_fortunes, main
+from fortune import FORTUNES, get_fortune, get_fortunes, installed_version, main
 
 
 def test_fortune_starts_with_name():
@@ -47,3 +47,10 @@ def test_count_below_one_gives_clear_error(count, capsys):
     assert exit_code == 2
     assert captured.err.strip() == "error: --count must be at least 1"
     assert captured.out == ""
+
+
+def test_version_flag_prints_program_and_version(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == f"fortune {installed_version()}"

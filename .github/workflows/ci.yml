@@ -35,3 +35,14 @@ jobs:
         run: ruff check .
       - name: Test
         run: pytest -v
+      # Build the installable files (sdist + wheel) on every PR, so packaging
+      # breakage is caught here and not on release day.
+      - name: Build package
+        run: python -m build
+      # Install the wheel we just built, the way a user would, and run the command.
+      - name: Smoke-test the built package
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install dist/*.whl
+          /tmp/smoke/bin/fortune --version
+          /tmp/smoke/bin/fortune Ada --seed 1

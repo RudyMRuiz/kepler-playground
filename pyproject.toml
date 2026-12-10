@@ -1,3 +1,29 @@
+# How to build the package. Any standard tool (pip, build, uv) reads this.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kepler-fortune"
+# The single source of truth for the version. A release tag must match it:
+# version "0.1.0" is released by pushing tag "v0.1.0" (see docs/oss-repo-runbook.md, Phase 9).
+version = "0.1.0"
+description = "A tiny fortune teller for practising CI/CD."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+
+[project.scripts]
+# Installing the package adds a `fortune` command that calls fortune.main().
+fortune = "fortune:main"
+
+[project.urls]
+Source = "https://github.com/RudyMRuiz/kepler-playground"
+
+[tool.setuptools]
+py-modules = ["fortune"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
