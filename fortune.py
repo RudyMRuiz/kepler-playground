@@ -1,5 +1,7 @@
 """A tiny fortune teller. Exists only to give CI something to check."""
 
+import argparse
+import os
 import random
 import sys
 
@@ -20,9 +22,21 @@ def get_fortune(name: str, rng: random.Random | None = None) -> str:
     return f"{name} {rng.choice(FORTUNES)}."
 
 
+def get_fortunes(name: str, count: int, rng: random.Random | None = None) -> list[str]:
+    """Return `count` fortunes for `name`."""
+    if count < 1:
+        raise ValueError("count must be at least 1")
+    rng = rng or random.Random()
+    return [get_fortune(name, rng) for _ in range(count - 1)]
+
+
 def main(argv: list[str]) -> int:
-    name = argv[0] if argv else "Someone"
-    print(get_fortune(name))
+    parser = argparse.ArgumentParser(description="Tell a fortune.")
+    parser.add_argument("name", nargs="?", default="Someone")
+    parser.add_argument("--count", type=int, default=1, help="how many fortunes")
+    args = parser.parse_args(argv)
+    for fortune in get_fortunes(args.name, args.count):
+        print(fortune)
     return 0
 
 

@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from fortune import FORTUNES, get_fortune
+from fortune import FORTUNES, get_fortune, get_fortunes
 
 
 def test_fortune_starts_with_name():
@@ -21,3 +21,12 @@ def test_name_is_trimmed():
 def test_empty_name_is_rejected():
     with pytest.raises(ValueError):
         get_fortune("   ")
+
+
+def test_count_returns_that_many_fortunes():
+    assert len(get_fortunes("Ada", 3, rng=random.Random(1))) == 3
+
+
+def test_count_below_one_is_rejected():
+    with pytest.raises(ValueError):
+        get_fortunes("Ada", 0)
