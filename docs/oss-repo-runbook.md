@@ -200,7 +200,7 @@ Every form sets `type:` and `labels: ["needs-triage"]`:
 criteria), `task.yml` (Task, "done when" checklist, optional parent issue).
 CONTRIBUTING.md explains the board, the columns and how to claim work.
 
-### 5.3 Project board 🟡
+### 5.3 Project board 🟡 (API part ✅; web-only part pending)
 
 **Prerequisite:** the `gh` token needs the `project` scope. **A human runs**
 `gh auth refresh -s project` (agents must never refresh or switch logins).
@@ -210,7 +210,7 @@ CONTRIBUTING.md explains the board, the columns and how to claim work.
 | Create project | `gh project create --owner $OWNER --title "$REPO"` | Profile → Projects → New project → Board |
 | Make it public | `gh project edit <n> --owner $OWNER --visibility PUBLIC` | Project → ⋯ → Settings → Visibility |
 | Link to repo | `gh project link <n> --owner $OWNER --repo $OWNER/$REPO` | Repo → Projects tab → Link a project |
-| Status options: Triage, Backlog, Ready, In progress, In review, Done | GraphQL `updateProjectV2Field` (verify when running) | Project settings → Status field |
+| Status options: Triage, Backlog, Ready, In progress, In review, Done | GraphQL `updateProjectV2Field` with `singleSelectOptions` (verified: replaces the default Todo/In Progress/Done; see below) | Project settings → Status field |
 | Priority field: P0, P1, P2, P3 | `gh project field-create <n> --owner $OWNER --name Priority --data-type SINGLE_SELECT --single-select-options "P0,P1,P2,P3"` | Project settings → New field |
 | Size field: XS, S, M, L, XL | same with `--name Size` | same |
 | Board view grouped by Status | **web only** (no API for views) | View menu → Layout: Board |
@@ -219,6 +219,23 @@ CONTRIBUTING.md explains the board, the columns and how to claim work.
 **Visibility:** a public project is readable by anyone; only project collaborators
 (Settings → Manage access) can move cards. "Who can work on what" is controlled by
 **assignment** (maintainers assign after a claim comment), not by hiding the board.
+
+**Status columns via API** (`FID` = the Status field id from
+`gh project field-list <n> --owner $OWNER --format json`):
+
+```
+gh api graphql -f fid="$FID" -f query='
+mutation($fid: ID!) { updateProjectV2Field(input: { fieldId: $fid, singleSelectOptions: [
+  {name: "Triage",      color: RED,    description: "New: not yet reviewed"}
+  {name: "Backlog",     color: GRAY,   description: "Accepted, not ready to start"}
+  {name: "Ready",       color: BLUE,   description: "Clear acceptance criteria and sized: pick from here"}
+  {name: "In progress", color: YELLOW, description: "Assigned and being worked on"}
+  {name: "In review",   color: PURPLE, description: "Pull request open"}
+  {name: "Done",        color: GREEN,  description: "Merged and closed"} ] })
+  { projectV2Field { ... on ProjectV2SingleSelectField { options { name } } } } }'
+```
+
+Do this **before** any items exist: replacing the options clears the Status of existing items.
 
 Verify: `gh project view <n> --owner $OWNER` and `gh project field-list <n> --owner $OWNER`.
 
