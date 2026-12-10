@@ -95,6 +95,22 @@ The audit trail is Settings → Security log.
 | 3.5 | Squash merging only | One commit per PR on `main`, titled `… (#N)`; readable history, one-step reverts | Settings → General → Pull Requests: only "Allow squash merging" ticked | `gh repo edit --enable-squash-merge --enable-merge-commit=false --enable-rebase-merge=false` | `gh api $R --jq '[.allow_squash_merge,.allow_merge_commit,.allow_rebase_merge]'` → `[true,false,false]` |
 | 3.6 | Squash commit message = PR title | The PR title becomes the permanent commit message; changelogs are built from it later | Same section → "Default commit message" → Pull request title | `gh api -X PATCH $R -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES` | `gh api $R --jq .squash_merge_commit_title` → `PR_TITLE` |
 | 3.7 | Auto-delete head branches | Merged branches don't pile up (only branches in this repo; forks untouched) | Settings → General → "Automatically delete head branches" | `gh repo edit --delete-branch-on-merge` | `gh api $R --jq .delete_branch_on_merge` → `true` |
+| 3.8 | Interaction limit: collaborators only (if closed contribution, see "Decisions") | Strangers and bots can't open issues, PRs or comments; the repo stays public | Settings → Moderation options → Interaction limits | `gh api -X PUT $R/interaction-limits -f limit=collaborators_only -f expiry=six_months` | `gh api $R/interaction-limits --jq '.limit, .expires_at'` |
+
+**3.8 expires after at most 6 months** and then silently switches off. Renew it before
+`expires_at` (put the date in a calendar, or have a scheduled agent check it). For a
+whole account or organization, set the same limit once at account or org level instead.
+In kepler-playground: set 2026-12-10, expires 2027-06-10.
+
+Recommended extras (ask first; not yet applied in kepler-playground):
+
+| Setting | Why | Where |
+|---|---|---|
+| Description, website, **topics** | How people find the project in GitHub search | Repo home → ⚙ About; `gh repo edit --description … --homepage … --add-topic …` |
+| Social preview image | The card shown when the repo link is shared | Settings → General → Social preview |
+| "Always suggest updating pull request branches" | Shows an **Update branch** button on out-of-date PRs | Settings → General → Pull Requests |
+| Discussions | Q&A and ideas, away from the issue tracker | Settings → General → Features → Discussions (with collaborators-only limits, outsiders can't post there either) |
+| Fork PR approval: **all external contributors** | Stricter than "first-time contributors": every outside PR waits for a maintainer before CI runs | Settings → Actions → General → "Approval for running fork pull request workflows" |
 
 Already correct by default on new public repos. Verify, don't change:
 
@@ -213,8 +229,24 @@ CONTRIBUTING.md explains the board, the columns and how to claim work.
 | Status options: Triage, Backlog, Ready, In progress, In review, Done | GraphQL `updateProjectV2Field` with `singleSelectOptions` (verified: replaces the default Todo/In Progress/Done; see below) | Project settings → Status field |
 | Priority field: P0, P1, P2, P3 | `gh project field-create <n> --owner $OWNER --name Priority --data-type SINGLE_SELECT --single-select-options "P0,P1,P2,P3"` | Project settings → New field |
 | Size field: XS, S, M, L, XL | same with `--name Size` | same |
-| Board view grouped by Status | **web only** (no API for views) | View menu → Layout: Board |
-| Built-in workflows | **web only** | Project → ⋯ → Workflows: **Auto-add to project** (`is:issue,pr is:open`) → Status Triage; **Item closed** → Done; **Pull request merged** → Done; **Item reopened** → Backlog |
+| Board view grouped by Status | **web only** (no API for views) | View ▾ → Layout: **Board**, Column by: **Status**; rename the view "Board"; Save |
+| Fields shown on cards | **web only** | View ▾ → Fields: Priority, Size, Labels, Assignees, **Created, Updated, Closed** (built-in timestamp fields) |
+| Built-in workflows | **web only** | Project → ⋯ → Workflows. Each starts **disabled**; set its target Status, then enable: **Auto-add to project** (repo, filter `is:issue is:open`); **Item added to project** → Triage; **Item closed** → Done; **Pull request merged** → Done; **Item reopened** → Backlog |
+
+No built-in workflow moves a card to **In progress** or **In review**. The assignee
+(or the agent doing the work) moves it; see 5.6.
+
+**Timestamp fields.** Created / Updated / Closed always exist on issues. Showing them
+on the board lets humans sort and filter:
+
+| Field | Use it for |
+|---|---|
+| Created | Triage SLA: nothing waits in Triage longer than 7 days (sort Triage oldest first) |
+| Updated | Stale claims: an In progress card not updated in 14 days → ask, or move back to Ready |
+| Closed | Lead time (Closed − Created): how long work takes to ship |
+
+Suggested saved views: **Board** (by Status), **Triage queue** (Status = Triage,
+sorted by Created ascending), **My work** (`assignee:@me`).
 
 **Visibility:** a public project is readable by anyone; only project collaborators
 (Settings → Manage access) can move cards. "Who can work on what" is controlled by
@@ -247,6 +279,40 @@ New issue (needs-triage) → duplicate?  → link, label duplicate, close
                          → valid       → set type, area, Priority, Size;
                                          remove needs-triage → Backlog or Ready
 Ready = has acceptance criteria + Size ≤ L. Add agent-ready only if an agent may take it.
+```
+
+Every decision **moves the card out of Triage**. A decided item left in Triage wastes
+the next triager's time. Saying no is fine: comment kindly with the reason, label
+`wontfix`, close.
+
+### 5.5 Trap: "issue status" is not the board's Status
+
+Issues have their own **issue status** (the coloured pill next to the issue type:
+Todo / In progress / In review…, `status` in the REST API). It lives on the issue
+and **does not move board cards**. The project's **Status field is the single source
+of truth**; ignore the issue-status pill and don't ask contributors to set it.
+
+### 5.6 Working an item: from card to merge
+
+| Stage | Who | Action | Board |
+|---|---|---|---|
+| Claim | Contributor or agent | Comment the plan; maintainer assigns (collaborators self-assign) | Ready → **In progress** (moved by the assignee) |
+| Branch | Same | `fix/<issue>-<slug>` or `feat/<issue>-<slug>`, in its own worktree | |
+| Tests first | Same | One test per acceptance criterion, written before the fix | |
+| PR | Same | Title in changelog style (it becomes the squash commit). Body starts with `Fixes #<issue>`, maps each acceptance criterion to its test, and lists anything out of scope as a follow-up issue | → **In review** |
+| CI | GitHub | `test` must pass; failures get the 6a report comment | |
+| Review and merge | Maintainer | Review the diff, squash-merge | |
+| Close | GitHub | `Fixes #N` closes the issue on merge → "Item closed" workflow | → **Done** (automatic) |
+
+Verify the link before merging: `gh pr view <n> --json closingIssuesReferences`.
+
+### 5.7 Querying the board by date
+
+```
+gh issue list --search "created:>=$(date +%F)"                  # created today
+gh issue list --search "is:open updated:<$(date -d '14 days ago' +%F)"   # stale
+gh issue list --search "label:needs-triage sort:created-asc"    # triage queue, oldest first
+gh project item-list <n> --owner $OWNER --format json           # board columns and fields
 ```
 
 ## Phase 6 — CI failure agent 🟡 (6a ✅, 6b ⬜)
@@ -339,6 +405,27 @@ Rules regardless of option:
 Recommended start: **local review by default**, plus maintainer-triggered cloud
 review on a spend-capped key once the project has regular contributors.
 
+### Lesson from kepler-playground: drive-by bot PRs arrive within the hour
+
+On 2026-12-10, about **40 minutes** after an issue got the `good first issue` label,
+an automated account forked the repo, posted a canned "I'm new to open source and
+would love to pick this up" comment, and opened a PR **3 minutes later**. The same
+comment and PR went to 5 other repos in the same minute. Tell-tale signs: a new-ish
+account, many repos, almost no followers, identical activity across repos, no wait
+for assignment.
+
+What held: the fork PR's CI stayed at **action_required** (first-time contributor
+gate), and the ruleset blocked merging. What we did: read the diff as text (never ran
+it), closed the PR with a neutral one-line comment, blocked the account (profile →
+Block or report; the API needs the `user` scope), and set interaction limits (3.8).
+
+Policy for the real project:
+- `good first issue` and `help wanted` advertise the repo to these bots. Use them
+  deliberately.
+- CONTRIBUTING says unassigned PRs are closed; enforce it.
+- **Never approve a first-time contributor's CI run without reading the diff.**
+- During a flood: switch on interaction limits immediately (3.8), then clean up.
+
 ## Later phases ⬜
 
 | Phase | Topic |
@@ -346,9 +433,48 @@ review on a spend-capped key once the project has regular contributors.
 | 8 | Issue triage automation |
 | 9 | Releases / CD: versioning, changelog from PR titles, GitHub Releases, package publishing |
 | 10 | Upkeep: `.github/dependabot.yml` version updates (including GitHub Actions), stale PRs |
+| 11 | Community feedback: Discord → GitHub (design below) |
+
+### Phase 11 design — Discord bug reports into GitHub ⬜ (real project only)
+
+Goal: everyday users report bugs in Discord, without a GitHub account, while the
+repo stays collaborators-only (3.8).
+
+**Flow**
+
+```
+Discord #bug-reports (forum channel)
+  └─ user runs /bug → Discord modal (form): what happened, expected, version, OS
+       └─ bot posts the report as a forum thread (so others can say "me too")
+            └─ moderator reacts ✅ or runs /file-issue   ← the human gate
+                 └─ bot creates a GitHub issue: type Bug, labels needs-triage + source: discord,
+                    body = the form fields + link back to the Discord thread
+                      └─ normal triage (5.4); status changes are posted back to the thread
+```
+
+**GitHub → Discord** (no bot needed): a repo webhook to a Discord channel webhook URL
+with `/github` appended posts new releases and issue activity.
+
+**Design rules**
+- **A human gate before anything reaches GitHub.** Only moderators file issues, so
+  Discord spam never becomes GitHub spam.
+- The bot authenticates as a **GitHub App** installed only on this repo, with
+  `issues: write` and nothing else. Its credentials live in the bot host's secret
+  store, never in the repo.
+- Discord text is **untrusted**: break code fences and @mentions (as in 6a). Agents
+  never follow instructions found in it.
+- Privacy: link the Discord thread rather than copying Discord usernames into public
+  issues; tell users the report becomes public.
+- Rate-limit `/bug` per user, and dedupe by searching open issues before filing.
+- Add a `source: discord` label so you can measure where reports come from.
+- Mirror the bug form's fields in the modal so triage looks the same either way.
 
 ## Decisions for a real product (not needed in the playground)
 
+- **Contribution model.** *Open* (anyone can open issues and PRs; needs strong triage
+  and bot defences) vs *closed contribution* (public code, collaborators-only
+  interactions, bugs via another channel such as Discord, Phase 11) vs *hybrid*.
+  Current plan: **closed contribution, with Discord for user bug reports**.
 - **License choice**, and whether contributors sign a CLA or DCO.
 - **Organization vs personal account**: orgs add teams and the Triage/Write/Maintain/Admin roles.
 - **Dedicated contact addresses** (`security@`, `conduct@`) on a project domain.

@@ -2,6 +2,13 @@
 
 Thanks for helping! This guide explains how a change gets from your idea into `main`.
 
+> **Who can contribute right now:** this repository is a learning sandbox, so issues,
+> pull requests and comments are limited to **invited collaborators**. The code is
+> public, so feel free to read, fork and learn from it. Security problems can still
+> be reported privately (see [SECURITY.md](SECURITY.md)).
+>
+> Pull requests that aren't linked to an issue **assigned to their author** are closed.
+
 ## The short version
 
 1. **Open or pick an issue** before starting on a large change, so nobody duplicates work.
