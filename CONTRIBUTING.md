@@ -20,6 +20,39 @@ Thanks for helping! This guide explains how a change gets from your idea into `m
 5. **Open a pull request** against `main` and fill in the template.
 6. **CI runs automatically.** A maintainer reviews once it is green.
 
+## Finding and claiming work
+
+All planned work lives on the **[project board](https://github.com/users/RudyMRuiz/projects)**
+(also linked from the repository's **Projects** tab).
+
+| Column | Meaning |
+|---|---|
+| **Triage** | New issues a maintainer hasn't reviewed yet |
+| **Backlog** | Accepted, but not ready to start |
+| **Ready** | Clear acceptance criteria and sized: **pick from here** |
+| **In progress** | Someone is assigned and working on it |
+| **In review** | A pull request is open |
+| **Done** | Merged and closed |
+
+To claim an item:
+
+1. Pick an issue in **Ready**. New here? Filter by `good first issue`.
+2. Comment *"I'd like to work on this"*. A maintainer assigns it to you.
+   Please wait for the assignment, so two people don't build the same thing.
+3. Open your PR with **`Fixes #<issue number>`** in the description. The issue closes
+   and the card moves to **Done** automatically when the PR merges.
+4. If you can't finish, say so in the issue so it can go back to **Ready**.
+
+### How issues are organised
+
+- **Issue type** (set by the forms): **Feature** (written as a user story), **Bug**, or **Task**.
+- **Epics** are Features with the `epic` label. Their pieces are linked as **sub-issues**.
+- **Labels:** `area: …` says which part of the project; `needs-triage` / `needs-info` are
+  the inbox; `good first issue` and `help wanted` invite contributors; `agent-ready`
+  means a maintainer confirmed an AI agent may work on it.
+- **Project fields:** Status (the columns), Priority (P0 urgent to P3 someday),
+  Size (XS to XL; anything larger than L gets split).
+
 ## Branch names
 
 | Prefix      | Use for                          |
