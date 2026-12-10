@@ -81,7 +81,7 @@ All of these are **files**, so they go through a reviewed PR.
 Verify: `gh api $R/community/profile --jq .health_percentage`. GitHub may report
 the YAML issue forms as missing. That is a known detection quirk, ignore it.
 
-## Phase 3 — Repo settings (web or API, not files) 🟡
+## Phase 3 — Repo settings (web or API, not files) ✅
 
 Settings are applied instantly, not through PRs, and only admins can change them.
 The audit trail is Settings → Security log.
