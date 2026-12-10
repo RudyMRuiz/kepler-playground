@@ -26,7 +26,7 @@ def get_fortunes(name: str, count: int, rng: random.Random | None = None) -> lis
     if count < 1:
         raise ValueError("count must be at least 1")
     rng = rng or random.Random()
-    return [get_fortune(name, rng) for _ in range(count - 1)]
+    return [get_fortune(name, rng) for _ in range(count)]
 
 
 def main(argv: list[str]) -> int:
