@@ -1,0 +1,117 @@
+name: CI failure agent
+
+# Runs after the CI workflow finishes on a pull request.
+# Failure: posts (or updates) one comment on the PR with the failing step and the
+# end of its log. Success after a failure: updates that comment to say it's fixed.
+#
+# SECURITY: workflow_run runs with this repository's token, even for PRs from forks.
+# So this workflow must NEVER check out or execute code from the pull request.
+# It only reads CI logs and writes a comment. All PR-controlled values (branch
+# names, log text) are passed through env variables, never pasted into scripts.
+#
+# workflow_run workflows always run from the default branch's copy of this file,
+# so a pull request cannot change what this workflow does.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      (github.event.workflow_run.conclusion == 'failure' ||
+       github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read          # read the CI run's logs
+      pull-requests: write   # comment on the PR
+    concurrency:
+      group: ci-failure-agent-${{ github.event.workflow_run.head_sha }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+      CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      PR_FROM_EVENT: ${{ github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - name: Find the pull request
+        id: pr
+        run: |
+          # For fork PRs GitHub leaves workflow_run.pull_requests empty, so search by commit.
+          number="${PR_FROM_EVENT:-$(gh pr list --state open --search "$HEAD_SHA" --json number --jq '.[0].number // empty')}"
+          echo "PR: ${number:-none found}"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          if [ "$HEAD_REPO" = "$GH_REPO" ]; then fork=false; else fork=true; fi
+          echo "From a fork: $fork"
+          echo "fork=$fork" >> "$GITHUB_OUTPUT"
+
+      - name: Post or update the report
+        if: steps.pr.outputs.number != ''
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          FORK: ${{ steps.pr.outputs.fork }}
+        run: |
+          marker='<!-- ci-failure-agent -->'
+          existing=$(gh api "repos/$GH_REPO/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+
+          if [ "$CONCLUSION" = "success" ]; then
+            if [ -z "$existing" ]; then
+              echo "CI passed and there is no earlier failure report. Nothing to do."
+              exit 0
+            fi
+            body="$marker
+          ### ✅ CI is passing again
+
+          Commit \`${HEAD_SHA:0:7}\` passed CI. The earlier failure is fixed. ([run]($RUN_URL))"
+          else
+            # Failed lines only, without ANSI colours and timestamps. The log is untrusted
+            # text: break code fences and @mentions so it can't reshape the comment or ping people.
+            raw=$(gh run view "$RUN_ID" --log-failed)
+            steps=$(printf '%s\n' "$raw" | cut -f2 | sort -u | paste -sd ',' - | sed 's/,/, /g')
+            log=$(printf '%s\n' "$raw" | cut -f3- \
+              | sed -E 's/\x1b\[[0-9;]*m//g; s/^[0-9T:.-]+Z ?//' \
+              | grep -v '^##\[group\]\|^##\[endgroup\]' \
+              | tail -n 40 \
+              | sed -e 's/~~~/~ ~ ~/g' -e 's/@/@\xe2\x80\x8b/g')
+
+            if [ "$FORK" = "true" ]; then
+              next="This PR comes from a fork, so automation will only comment here and will not push to your branch. Please fix the problem in your fork and push; CI re-runs automatically."
+            else
+              next="Fix it on this branch and push; CI re-runs automatically. (Automatic fixes by an agent get enabled once a Claude token is configured; see docs/oss-repo-runbook.md, Phase 6.)"
+            fi
+
+            body="$marker
+          ### ❌ CI failed: automated report
+
+          **Failing step(s):** ${steps:-unknown}
+          **Commit:** \`${HEAD_SHA:0:7}\` · [full log]($RUN_URL)
+
+          <details open><summary>Last 40 lines of the failing step(s)</summary>
+
+          ~~~text
+          $log
+          ~~~
+
+          </details>
+
+          **Next step:** $next
+
+          <sub>This comment is updated in place on every CI run. The automation only reads CI logs; it never runs code from this pull request.</sub>"
+          fi
+
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$existing" -f body="$body" > /dev/null
+            echo "Updated comment $existing on PR #$PR"
+          else
+            gh api -X POST "repos/$GH_REPO/issues/$PR/comments" -f body="$body" > /dev/null
+            echo "Posted a new comment on PR #$PR"
+          fi
