@@ -35,6 +35,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--count", type=int, default=1, help="how many fortunes")
     parser.add_argument("--seed", type=int, help="seed for repeatable fortunes")
     args = parser.parse_args(argv)
+    if args.count < 1:
+        print("error: --count must be at least 1", file=sys.stderr)
+        return 2
     rng = random.Random(args.seed) if args.seed is not None else None
     for fortune in get_fortunes(args.name, args.count, rng):
         print(fortune)
