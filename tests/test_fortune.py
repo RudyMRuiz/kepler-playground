@@ -3,7 +3,14 @@ import string
 
 import pytest
 
-from fortune import FORTUNES, decode_fortune, encode_fortune, get_fortune, get_fortunes, main
+from fortune import (
+    FORTUNES,
+    decode_fortune,
+    encode_fortune,
+    get_fortune,
+    get_fortunes,
+    main,
+)
 
 
 def test_fortune_starts_with_name():
